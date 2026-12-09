@@ -357,8 +357,9 @@ class MovieInspectionRequest(Base):
     Orbit agent, through the MCP server in flask_backend/mcp_server.py),
     identified by its id as `request_id`. Carries the state that inspection
     needs between tool calls: which tmdb_id it set out to check and which
-    tmdb ids the agent has observed so far. The MCP tools only answer for
-    `dispatched` requests."""
+    tmdb ids the agent has observed so far. The read tools answer for a
+    request in any status, but record observed ids and accept a verdict only
+    while it is `dispatched`."""
 
     __tablename__ = "movie_inspection_requests"
 

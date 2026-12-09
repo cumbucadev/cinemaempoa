@@ -10,7 +10,10 @@ as observation text, so the agent can keep reasoning or conclude
 The per-request layer (`get_movie_context`, ..., `apply_verdict`) is what the MCP server in
 flask_backend/mcp_server.py exposes: each function takes a `request_id` and
 raises InspectionRequestError, with a pt-BR message, when that request
-cannot be worked on.
+cannot be worked on. The four read tools answer for a request in any status,
+so Orbit can replay a finished inspection against a new version of its
+flow; only a `dispatched` request records the tmdb ids they expose, and only
+`apply_verdict` requires one.
 """
 
 import json
@@ -209,11 +212,18 @@ class MovieContext(BaseModel):
     screenings: list[ScreeningContextData]
 
 
-def _check_dispatched(
+def _check_exists(
     request: Optional[MovieInspectionRequest], request_id: int
 ) -> MovieInspectionRequest:
     if request is None:
         raise InspectionRequestError(f"Pedido de inspeção #{request_id} não existe.")
+    return request
+
+
+def _check_dispatched(
+    request: Optional[MovieInspectionRequest], request_id: int
+) -> MovieInspectionRequest:
+    request = _check_exists(request, request_id)
     if request.status != "dispatched":
         raise InspectionRequestError(
             f"Pedido de inspeção #{request_id} não está mais ativo "
@@ -222,10 +232,17 @@ def _check_dispatched(
     return request
 
 
-def _get_dispatched_request(request_id: int) -> MovieInspectionRequest:
-    return _check_dispatched(
-        movie_inspection_requests.get_by_id(request_id), request_id
-    )
+def _get_request(request_id: int) -> MovieInspectionRequest:
+    """The request, in any status: what the read tools work on."""
+    return _check_exists(movie_inspection_requests.get_by_id(request_id), request_id)
+
+
+def _record_observed_ids(request: MovieInspectionRequest, ids: list[int]) -> None:
+    """Records `ids` as observed by `request` while it is `dispatched`. A
+    closed request keeps the ids its inspection saw before the verdict:
+    replays neither add to that record nor take its write lock."""
+    if request.status == "dispatched":
+        movie_inspection_requests.add_observed_tmdb_ids(request.id, ids)
 
 
 def build_movie_context(movie: Movie) -> MovieContext:
@@ -248,24 +265,26 @@ def build_movie_context(movie: Movie) -> MovieContext:
 
 
 def get_movie_context(request_id: int) -> MovieContext:
-    return build_movie_context(_get_dispatched_request(request_id).movie)
+    """The movie as it is now: for a closed request, possibly no longer as
+    its inspection saw it (a `fixed` verdict relinked it)."""
+    return build_movie_context(_get_request(request_id).movie)
 
 
 def search_tmdb_candidates(request_id: int, title: str) -> str:
     """Searches TMDB for `title` and records every id the result exposed as
-    observed by the request."""
-    request = _get_dispatched_request(request_id)
+    observed by the request (see `_record_observed_ids`)."""
+    request = _get_request(request_id)
     observation, ids = run_search_tmdb_candidates(title)
-    movie_inspection_requests.add_observed_tmdb_ids(request.id, ids)
+    _record_observed_ids(request, ids)
     return observation
 
 
 def get_tmdb_details(request_id: int, tmdb_id: int) -> str:
     """Looks up `tmdb_id` on TMDB and, when it was found, records it as
-    observed by the request."""
-    request = _get_dispatched_request(request_id)
+    observed by the request (see `_record_observed_ids`)."""
+    request = _get_request(request_id)
     observation, ids = run_get_tmdb_details(tmdb_id)
-    movie_inspection_requests.add_observed_tmdb_ids(request.id, ids)
+    _record_observed_ids(request, ids)
     return observation
 
 
@@ -273,7 +292,7 @@ def fetch_screening_source(request_id: int, screening_id: int) -> str:
     """Fetches the source page of one of the request's movie's screenings.
     Refuses a screening of any other movie, so another movie's page cannot
     pass as evidence."""
-    request = _get_dispatched_request(request_id)
+    request = _get_request(request_id)
     screening = get_screening_by_id(screening_id)
     if screening is None or screening.movie_id != request.movie_id:
         raise InspectionRequestError(

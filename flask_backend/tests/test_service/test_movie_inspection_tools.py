@@ -459,16 +459,14 @@ class TestGetMovieContext:
             tools.get_movie_context(999)
 
     @pytest.mark.parametrize("status", ["done", "expired"])
-    def test_refuses_a_request_no_longer_dispatched(self, app, status):
+    def test_answers_for_a_request_no_longer_dispatched(self, app, status):
         with app.app_context():
-            request = movie_inspection_requests.create_for_movie(_create_movie(42))
+            movie, _ = _create_linked_movie_with_screening()
+            request = movie_inspection_requests.create_for_movie(movie)
+            active_context = tools.get_movie_context(request.id)
             _set_request_status(request, status)
 
-            with pytest.raises(
-                tools.InspectionRequestError,
-                match=f"Pedido de inspeção #{request.id} não está mais ativo",
-            ):
-                tools.get_movie_context(request.id)
+            assert tools.get_movie_context(request.id) == active_context
 
 
 def _observed_ids(request_id):
@@ -501,18 +499,45 @@ class TestObservationToolsRequestChecks:
         ):
             OBSERVATION_TOOLS[tool](999)
 
-    @pytest.mark.parametrize("tool", OBSERVATION_TOOLS)
+
+# Each TMDB observation tool, called for `request_id`, with the TMDB call it
+# makes patched to answer.
+TMDB_OBSERVATION_TOOLS = {
+    "search_tmdb_candidates": (
+        "search_movies",
+        SEARCH_RESULTS,
+        lambda request_id: tools.search_tmdb_candidates(request_id, "A Capela"),
+    ),
+    "get_tmdb_details": (
+        "get_movie_details",
+        TMDB_DETAILS,
+        lambda request_id: tools.get_tmdb_details(request_id, 573412),
+    ),
+}
+
+
+class TestTmdbObservationToolsOnClosedRequests:
+    @pytest.mark.parametrize("tool", TMDB_OBSERVATION_TOOLS)
     @pytest.mark.parametrize("status", ["done", "expired"])
-    def test_refuses_a_request_no_longer_dispatched(self, app, tool, status):
+    def test_answer_as_for_an_active_request_without_recording_ids(
+        self, app, tool, status
+    ):
+        tmdb_method, tmdb_answer, call = TMDB_OBSERVATION_TOOLS[tool]
         with app.app_context():
             request = movie_inspection_requests.create_for_movie(_create_movie(42))
-            _set_request_status(request, status)
+            movie_inspection_requests.add_observed_tmdb_ids(request.id, [7])
+            with patch.object(tools.TMDBClient, tmdb_method, return_value=tmdb_answer):
+                active_observation = call(request.id)
+                _set_request_status(request, status)
+                observed_before = _observed_ids(request.id)
+                with patch.object(
+                    movie_inspection_requests, "add_observed_tmdb_ids"
+                ) as record:
+                    observation = call(request.id)
 
-            with pytest.raises(
-                tools.InspectionRequestError,
-                match=f"Pedido de inspeção #{request.id} não está mais ativo",
-            ):
-                OBSERVATION_TOOLS[tool](request.id)
+            assert observation == active_observation
+            record.assert_not_called()
+            assert _observed_ids(request.id) == observed_before
 
 
 class TestSearchTmdbCandidates:
@@ -635,6 +660,43 @@ class TestFetchScreeningSource:
             ):
                 tools.fetch_screening_source(request.id, screening.id)
             fetch.assert_not_called()
+
+    @pytest.mark.parametrize("status", ["done", "expired"])
+    def test_answers_for_a_request_no_longer_dispatched(self, app, status):
+        with app.app_context():
+            movie, screening = _create_linked_movie_with_screening()
+            request = movie_inspection_requests.create_for_movie(movie)
+            _set_request_status(request, status)
+            response = MagicMock()
+            response.text = "<p>Jean-Michel Tchissoukou, 1979</p>"
+            with patch(
+                "flask_backend.service.movie_inspection_tools.requests.get",
+                return_value=response,
+            ):
+                observation = tools.fetch_screening_source(request.id, screening.id)
+
+            assert observation == (
+                "Conteúdo de https://example.com/sessao:\n"
+                "Jean-Michel Tchissoukou, 1979"
+            )
+
+    @pytest.mark.parametrize("status", ["done", "expired"])
+    def test_refuses_a_screening_of_another_movie_for_a_closed_request(
+        self, app, status
+    ):
+        with app.app_context():
+            _, screening = _create_linked_movie_with_screening()
+            other = Movie(title="Outro Filme", slug="outro-filme", tmdb_id=7)
+            db_session.add(other)
+            db_session.commit()
+            request = movie_inspection_requests.create_for_movie(other)
+            _set_request_status(request, status)
+
+            with pytest.raises(
+                tools.InspectionRequestError,
+                match=f"Sessão #{screening.id} não pertence",
+            ):
+                tools.fetch_screening_source(request.id, screening.id)
 
     def test_refuses_an_unknown_screening(self, app):
         with app.app_context():
