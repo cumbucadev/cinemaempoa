@@ -200,10 +200,10 @@ imagem e o mesmo volume (e portanto o mesmo SQLite) do `flask`. O Traefik manda
 `https://cinemaempoa.com.br/mcp` direto para ele; todo o resto continua indo
 para o nginx.
 
-O servidor não sobe sem `ORBIT_MCP_TOKEN` no `.env` do servidor. O deploy confere
+O servidor não sobe sem `MCP_TOKEN` no `.env` do servidor. O deploy confere
 que ele responde 401 a uma chamada sem token e falha se não responder. Gere o
 token uma vez (`python -c "import secrets; print(secrets.token_urlsafe(32))"`),
-coloque no `.env` e cadastre o mesmo valor como credencial do tool-broker no Orbit.
+coloque no `.env` e cadastre o mesmo valor como credencial no cliente MCP que chama o servidor.
 
 Ensaio, depois do deploy:
 
@@ -230,9 +230,9 @@ Ensaio, depois do deploy:
    print(request.id, movie.id)
    ```
 
-3. Disparar o Fluxo de inspeção no Orbit (webhook, via `curl`) passando
+3. Disparar o fluxo de inspeção no agente externo (webhook, via `curl`) passando
    `request_id` e `movie_id`. O Agente chama as ferramentas em
-   `https://cinemaempoa.com.br/mcp` com `Authorization: Bearer <ORBIT_MCP_TOKEN>`,
+   `https://cinemaempoa.com.br/mcp` com `Authorization: Bearer <MCP_TOKEN>`,
    e o passo final chama `apply_verdict`.
 
 4. Conferir a linha nova em `/admin/movies/inspections` e o pedido fechado:

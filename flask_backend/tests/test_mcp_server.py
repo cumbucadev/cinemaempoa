@@ -125,7 +125,7 @@ class TestTools:
             ), tool.name
 
     def test_no_input_schema_uses_anyof(self, app):
-        """Orbit refuses the `anyOf: [x, null]` an Optional would produce."""
+        """The calling agent platform refuses the `anyOf: [x, null]` an Optional would produce."""
         tools = asyncio.run(_with_client(app, lambda c: c.list_tools()))
 
         for tool in tools:
@@ -200,7 +200,7 @@ class TestTools:
         "extra", [{}, {"new_tmdb_id": None}], ids=["absent", "null"]
     )
     def test_apply_verdict_without_new_tmdb_id(self, app, extra):
-        """Orbit omits `new_tmdb_id` outside `fixed`; an explicit null is
+        """The calling agent omits `new_tmdb_id` outside `fixed`; an explicit null is
         read the same way."""
         with app.app_context():
             request, _ = _create_request_with_screening()
@@ -227,7 +227,7 @@ class TestTools:
             assert movie.tmdb_id == 42
 
     def test_ignores_arguments_the_tool_does_not_declare(self, app):
-        """Orbit's `tool` node sends every input of the node (the execution
+        """The calling agent platform's `tool` node sends every input of the node (the execution
         input, the previous node's output), not just the tool's own
         arguments."""
         with app.app_context():
@@ -524,5 +524,5 @@ class TestAuth:
         assert response.text == "ok"
 
     def test_refuses_to_start_with_an_empty_token(self, app):
-        with pytest.raises(RuntimeError, match="ORBIT_MCP_TOKEN está vazio"):
+        with pytest.raises(RuntimeError, match="MCP_TOKEN está vazio"):
             mcp_server.create_http_app(app, "")

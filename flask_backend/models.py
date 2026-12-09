@@ -353,8 +353,8 @@ class MovieInspection(Base):
 
 
 class MovieInspectionRequest(Base):
-    """One inspection of a movie run from outside the Flask process (the
-    Orbit agent, through the MCP server in flask_backend/mcp_server.py),
+    """One inspection of a movie run from outside the Flask process (an
+    external agent, through the MCP server in flask_backend/mcp_server.py),
     identified by its id as `request_id`. Carries the state that inspection
     needs between tool calls: which tmdb_id it set out to check and which
     tmdb ids the agent has observed so far. The read tools answer for a
@@ -369,7 +369,7 @@ class MovieInspectionRequest(Base):
     checked_tmdb_id = Column(Integer, nullable=True)
     # JSON-encoded list of the tmdb ids the agent's tools exposed, starts "[]".
     observed_tmdb_ids = Column(Text, nullable=False, default="[]")
-    # The Orbit execution handling this request, once dispatched to it.
+    # The external agent execution handling this request, once dispatched to it.
     execution_id = Column(String, nullable=True)
     pipeline_run_id = Column(
         Integer, ForeignKey("pipeline_runs.id"), nullable=True, index=True

@@ -44,7 +44,7 @@ jobs:
             echo "🚀 Starting application..."
             docker compose -f docker-compose.shared.yml up -d flask cinemaempoa_mcp
 
-            # The MCP server refuses to start without ORBIT_MCP_TOKEN in .env;
+            # The MCP server refuses to start without MCP_TOKEN in .env;
             # fail the deploy loudly instead of leaving it in a restart loop.
             # An unauthenticated request must get 401 once it is serving.
             echo "🔎 Checking the MCP server answers..."
@@ -62,7 +62,7 @@ jobs:
             done
             if [ "$mcp_up" != 1 ]; then
               docker compose -f docker-compose.shared.yml logs --tail 50 cinemaempoa_mcp
-              echo "❌ cinemaempoa_mcp is not answering (is ORBIT_MCP_TOKEN set in .env?)"
+              echo "❌ cinemaempoa_mcp is not answering (is MCP_TOKEN set in .env?)"
               exit 1
             fi
             echo "✅ MCP server answering."

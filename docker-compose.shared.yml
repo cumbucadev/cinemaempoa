@@ -19,7 +19,7 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  # MCP server the Orbit inspection agent calls (flask_backend/mcp_server.py).
+  # MCP server the external inspection agent calls (flask_backend/mcp_server.py).
   # Same image (built by `flask`) and SQLite volume as `flask`; Traefik routes
   # https://cinemaempoa.com.br/mcp straight here, bypassing nginx.
   cinemaempoa_mcp:

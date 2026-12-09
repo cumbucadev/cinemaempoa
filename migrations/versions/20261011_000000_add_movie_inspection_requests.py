@@ -1,5 +1,5 @@
 """Adds movie_inspection_requests: one row per movie inspection run from
-outside the Flask process (the Orbit agent, through the MCP server), holding
+outside the Flask process (an external agent, through the MCP server), holding
 the tmdb_id being checked and the tmdb ids the agent observed between tool
 calls.
 

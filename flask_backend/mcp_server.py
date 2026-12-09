@@ -1,6 +1,6 @@
-"""The MCP server Orbit's agents call, served over streamable HTTP and
-guarded by a static bearer token (ORBIT_MCP_TOKEN). A thin shell over two
-families of tools:
+"""The MCP server the external inspection agents call, served over
+streamable HTTP and guarded by a static bearer token (MCP_TOKEN). A thin
+shell over two families of tools:
 
 - the inspection tools in flask_backend/service/movie_inspection_tools.py,
   each bound to the `request_id` of an inspection request; `apply_verdict`
@@ -23,15 +23,16 @@ from pydantic import Field, WithJsonSchema
 from starlette.middleware import Middleware
 from starlette.responses import JSONResponse
 
-from flask_backend.env_config import MCP_HOST, MCP_PORT, ORBIT_MCP_TOKEN
+from flask_backend.env_config import MCP_HOST, MCP_PORT, MCP_TOKEN
 from flask_backend.service import catalog_tools, movie_inspection_tools as tools
 
 MCP_PATH = "/mcp"
 
 
 def _optional(py_type, json_schema: dict):
-    """An optional tool argument advertised with `json_schema` alone: Orbit
-    does not accept the `anyOf: [x, null]` an `Optional[x]` would produce.
+    """An optional tool argument advertised with `json_schema` alone: the
+    calling agent platform does not accept the `anyOf: [x, null]` an
+    `Optional[x]` would produce.
     Absent means "not given"; an explicit null is still accepted and read the
     same way. The default_factory keeps `"default": null` out of the schema."""
     return Annotated[
@@ -69,9 +70,9 @@ class BearerTokenMiddleware:
 
 class DropUndeclaredArgumentsMiddleware(MCPMiddleware):
     """Drops the arguments a tool does not declare before FastMCP validates
-    them. Orbit's `tool` node sends every input of the node (the execution
-    input, the previous node's output), and FastMCP would otherwise refuse
-    the whole call with `unexpected_keyword_argument`."""
+    them. The calling agent platform's `tool` node sends every input of the
+    node (the execution input, the previous node's output), and FastMCP
+    would otherwise refuse the whole call with `unexpected_keyword_argument`."""
 
     async def on_call_tool(self, context, call_next):
         params = context.message
@@ -412,12 +413,10 @@ def _register_catalog_tools(mcp: FastMCP, run_in_app_context) -> None:
 
 def create_http_app(flask_app: Flask, token: str):
     """The streamable-HTTP ASGI app, served at MCP_PATH. Refuses to build
-    without a token, so a forgotten ORBIT_MCP_TOKEN never exposes the
+    without a token, so a forgotten MCP_TOKEN never exposes the
     endpoint unauthenticated."""
     if not token:
-        raise RuntimeError(
-            "ORBIT_MCP_TOKEN está vazio: o servidor MCP não sobe sem token."
-        )
+        raise RuntimeError("MCP_TOKEN está vazio: o servidor MCP não sobe sem token.")
     return create_mcp_server(flask_app).http_app(
         path=MCP_PATH,
         middleware=[Middleware(BearerTokenMiddleware, token=token)],
@@ -429,7 +428,7 @@ def main():  # pragma: no cover - starts a long-running server
 
     from flask_backend import create_app
 
-    http_app = create_http_app(create_app(), ORBIT_MCP_TOKEN)
+    http_app = create_http_app(create_app(), MCP_TOKEN)
     uvicorn.run(http_app, host=MCP_HOST, port=MCP_PORT)
 
 
