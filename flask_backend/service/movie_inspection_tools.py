@@ -11,8 +11,8 @@ The per-request layer (`get_movie_context`, ..., `apply_verdict`) is what the MC
 flask_backend/mcp_server.py exposes: each function takes a `request_id` and
 raises InspectionRequestError, with a pt-BR message, when that request
 cannot be worked on. The four read tools answer for a request in any status,
-so Orbit can replay a finished inspection against a new version of its
-flow; only a `dispatched` request records the tmdb ids they expose, and only
+so a finished inspection can be replayed against a new version of the
+agent; only a `dispatched` request records the tmdb ids they expose, and only
 `apply_verdict` requires one.
 """
 
