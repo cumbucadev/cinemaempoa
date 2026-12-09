@@ -116,16 +116,16 @@ def create_mcp_server(flask_app: Flask) -> FastMCP:
     def search_tmdb_candidates(request_id: int, title: str) -> str:
         """Busca `title` no TMDB e devolve os candidatos encontrados
         (tmdb_id, título e ano). `request_id` é obrigatório: é o id do pedido
-        de inspeção recebido no disparo. Os tmdb_ids devolvidos ficam
-        registrados como observados neste pedido."""
+        de inspeção recebido no disparo. Enquanto o pedido está ativo, os
+        tmdb_ids devolvidos ficam registrados como observados nele."""
         return run_in_app_context(tools.search_tmdb_candidates, request_id, title)
 
     @mcp.tool
     def get_tmdb_details(request_id: int, tmdb_id: int) -> str:
         """Devolve os detalhes de um filme no TMDB: título original, ano,
         diretores e países. `request_id` é obrigatório: é o id do pedido de
-        inspeção recebido no disparo. O tmdb_id consultado fica registrado
-        como observado neste pedido."""
+        inspeção recebido no disparo. Enquanto o pedido está ativo, o
+        tmdb_id consultado fica registrado como observado nele."""
         return run_in_app_context(tools.get_tmdb_details, request_id, tmdb_id)
 
     @mcp.tool
