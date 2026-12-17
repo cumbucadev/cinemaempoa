@@ -19,7 +19,7 @@ from werkzeug.exceptions import abort
 
 from flask_backend.constants import CANONICAL_BASE_URL
 from flask_backend.env_config import SESSION_LIFETIME_DAYS
-from flask_backend.models import Screening
+from flask_backend.models import Screening, ScreeningDate
 from flask_backend.repository.cinemas import (
     get_all as get_all_cinemas,
     get_by_id as get_cinema_by_id,
@@ -32,6 +32,7 @@ from flask_backend.repository.movies import (
 from flask_backend.repository.screenings import (
     create as create_screening,
     delete as delete_screening,
+    get_by_movie_id_and_cinema_id,
     get_days_screenings_by_cinema_id,
     get_month_screening_dates,
     get_screening_by_id,
@@ -295,18 +296,38 @@ def create():
             flash(error, "danger")
         else:
             movie, _ = get_movie_by_title_or_create(movie_title)
-            create_screening(
-                movie.id,
-                description,
-                cinema.id,
-                parsed_screening_dates,
-                image,
-                image_width,
-                image_height,
-                status == "draft",
-                image_alt,
-            )
-            flash(f"Sessão «{movie_title}» criada com sucesso!", "success")
+            existing_screening = get_by_movie_id_and_cinema_id(movie.id, cinema.id)
+            if existing_screening is not None:
+                # Merge the new dates into the existing screening instead
+                # of creating a duplicate for the same movie/cinema pair.
+                # Only the dates change: description, draft status and
+                # image of the existing screening are kept as they are.
+                merged_dates = {}
+                for screening_date in [
+                    *existing_screening.dates,
+                    *parsed_screening_dates,
+                ]:
+                    merged_dates.setdefault(
+                        (screening_date.date, screening_date.time),
+                        ScreeningDate(
+                            date=screening_date.date, time=screening_date.time
+                        ),
+                    )
+                update_screening_dates(existing_screening, list(merged_dates.values()))
+                flash(f"Sessão «{movie_title}» atualizada com sucesso!", "success")
+            else:
+                create_screening(
+                    movie.id,
+                    description,
+                    cinema.id,
+                    parsed_screening_dates,
+                    image,
+                    image_width,
+                    image_height,
+                    status == "draft",
+                    image_alt,
+                )
+                flash(f"Sessão «{movie_title}» criada com sucesso!", "success")
             return redirect(url_for("screening.index"))
 
     current_date = date.today()
