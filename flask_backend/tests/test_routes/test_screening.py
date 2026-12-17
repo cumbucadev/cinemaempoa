@@ -238,6 +238,65 @@ class TestScreeningCreate:
             assert screening is not None
             assert screening.draft is False
 
+    def test_create_post_merges_dates_into_existing_screening(
+        self, auth_headers, setup_cinemas
+    ):
+        with auth_headers.application.app_context():
+            existing_id = _create_screening(
+                movie_title="Filme Existente",
+                draft=True,
+                image="poster.jpg",
+                image_width=100,
+                image_height=200,
+                screening_date=date(2026, 8, 1),
+                screening_time="19:00",
+            )
+        cinema = _get_cinema("capitolio")
+        form = _valid_create_form(
+            movie_title="Filme Existente",
+            description="Descrição que não deve sobrescrever a existente.",
+            cinema_id=str(cinema.id),
+            screening_dates=[
+                "2026-08-01T19:00",
+                "2026-08-02T21:00",
+                "2026-08-02T21:00",
+            ],
+            status="published",
+        )
+        response = auth_headers.post("/screening/new", data=form, follow_redirects=True)
+        assert response.status_code == 200
+        with auth_headers.application.app_context():
+            screenings = db_session.query(Screening).all()
+            assert len(screenings) == 1
+            screening = screenings[0]
+            assert screening.id == existing_id
+            assert screening.description == "A description"
+            assert screening.draft is True
+            assert screening.image == "poster.jpg"
+            assert sorted((d.date, d.time) for d in screening.dates) == [
+                (date(2026, 8, 1), "19:00"),
+                (date(2026, 8, 2), "21:00"),
+            ]
+
+    def test_create_post_same_movie_at_another_cinema_creates_screening(
+        self, auth_headers, setup_cinemas
+    ):
+        with auth_headers.application.app_context():
+            _create_screening(movie_title="Filme Em Dois Cinemas")
+        cinema = _get_cinema("sala-redencao")
+        cinema_id = cinema.id
+        capitolio_id = _get_cinema("capitolio").id
+        form = _valid_create_form(
+            movie_title="Filme Em Dois Cinemas",
+            cinema_id=str(cinema_id),
+        )
+        response = auth_headers.post("/screening/new", data=form, follow_redirects=True)
+        assert response.status_code == 200
+        with auth_headers.application.app_context():
+            screenings = db_session.query(Screening).all()
+            assert len(screenings) == 2
+            assert {s.cinema_id for s in screenings} == {capitolio_id, cinema_id}
+
     def test_create_post_with_valid_image_uploads_and_creates(
         self, auth_headers, setup_cinemas
     ):
