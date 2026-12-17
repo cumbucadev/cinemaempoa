@@ -241,7 +241,14 @@ body.reels-root {
     color: #fff;
     font-size: 1.75rem;
     line-height: 1;
-    pointer-events: none;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.reels-swipe-hint:focus-visible,
+.reels-panel-back:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -284,6 +291,27 @@ body.reels-root {
     border-bottom: 1px solid var(--reels-hairline);
     margin-bottom: 1rem;
     padding-bottom: 1rem;
+}
+
+.reels-panel-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-bottom: 1rem;
+    padding: 0.35rem 0.85rem 0.35rem 0.6rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--reels-hairline);
+    color: var(--reels-text);
+    font-family: inherit;
+    font-size: 0.9rem;
+    line-height: 1.2;
+    cursor: pointer;
+}
+
+.reels-panel-back span {
+    font-size: 1.25rem;
+    line-height: 1;
 }
 
 .reels-info-title {
