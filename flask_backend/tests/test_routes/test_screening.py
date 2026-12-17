@@ -904,6 +904,22 @@ class TestScreeningIndexMobile:
         html = response.get_data(as_text=True)
         assert 'class="reels-swipe-hint"' in html
 
+    def test_swipe_hint_is_a_button_to_the_details_panel(self, client, setup_cinemas):
+        # people try to tap the "›" hint instead of swiping (#294), so the
+        # hint is a real button and the details panel has a way back.
+        with client.application.app_context():
+            _create_screening(
+                movie_title="Filme Com Seta Clicável",
+                screening_date=date.today() + timedelta(days=1),
+            )
+        response = client.get("/", headers={"User-Agent": MOBILE_UA})
+        html = response.get_data(as_text=True)
+        assert 'data-function="reels-panel-next"' in html
+        assert 'aria-label="Ver detalhes da exibição"' in html
+        assert 'data-function="reels-panel-back"' in html
+        assert 'aria-label="Voltar para o cartaz"' in html
+        assert 'src="/static/reels-panel-navigation.js"' in html
+
     def test_loads_analytics_for_anonymous_visitors(self, client, setup_cinemas):
         response = client.get("/", headers={"User-Agent": MOBILE_UA})
         html = response.get_data(as_text=True)

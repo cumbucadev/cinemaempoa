@@ -106,9 +106,20 @@
                     </button>
                 </div>
             </div>
-            <span class="reels-swipe-hint" aria-hidden="true">›</span>
+            <button type="button"
+                    class="reels-swipe-hint"
+                    data-function="reels-panel-next"
+                    aria-label="Ver detalhes da exibição">
+                <span aria-hidden="true">›</span>
+            </button>
         </div>
         <div class="reels-panel reels-panel-info">
+            <button type="button"
+                    class="reels-panel-back"
+                    data-function="reels-panel-back"
+                    aria-label="Voltar para o cartaz">
+                <span aria-hidden="true">‹</span> Cartaz
+            </button>
             <div class="reels-info-header">
                 <h2 class="reels-info-title">{{ card.movie_title }}</h2>
                 <p class="reels-info-meta">
