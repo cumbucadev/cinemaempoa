@@ -69,6 +69,22 @@ class TestParseDateFromStrongText:
             )
         assert result == date(2026, 12, 8)
 
+    def test_first_day_with_masculine_ordinal_suffix(self):
+        with patch("scrapers.paulo_amorim.datetime") as mock_dt:
+            mock_dt.now.return_value = datetime(2026, 1, 1)
+            result = self._scraper()._parse_date_from_strong_text(
+                "1º de agosto – sexta-feira"
+            )
+        assert result == date(2026, 8, 1)
+
+    def test_first_day_with_feminine_ordinal_suffix(self):
+        with patch("scrapers.paulo_amorim.datetime") as mock_dt:
+            mock_dt.now.return_value = datetime(2026, 1, 1)
+            result = self._scraper()._parse_date_from_strong_text(
+                "1ª de agosto | sexta"
+            )
+        assert result == date(2026, 8, 1)
+
     def test_no_recognized_separator_returns_none(self):
         result = self._scraper()._parse_date_from_strong_text("30 de julho")
         assert result is None
