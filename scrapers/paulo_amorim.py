@@ -166,7 +166,10 @@ class CinematecaPauloAmorim:
             if len(parts) != 2:
                 return None
 
-            day = int(parts[0])
+            # The first day of the month is often written with an ordinal
+            # suffix ("1º de agosto"); NFKC normalization above turns "º"
+            # into "o" (and "ª" into "a"), so strip it before int().
+            day = int(re.sub(r"(?<=\d)[oªº°a]$", "", parts[0].strip()))
             month_name = parts[1]
 
             # Map month names to numbers
