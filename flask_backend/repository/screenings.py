@@ -199,6 +199,15 @@ def update_title_cleaning_info(
     return screening
 
 
+def update_url_origin(screening: Screening, url_origin: str) -> Screening:
+    """Sets the screening's source URL (see issue #181)."""
+    screening.url = url_origin
+    db_session.add(screening)
+    db_session.commit()
+    db_session.refresh(screening)
+    return screening
+
+
 def get_screenings_with_upcoming_dates(
     cinema_id: Optional[int] = None,
 ) -> List[Screening]:

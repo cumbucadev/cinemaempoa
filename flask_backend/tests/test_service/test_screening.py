@@ -36,7 +36,7 @@ def _get_date(date_str):
     return datetime.strptime(date_str, "%Y-%m-%d").date()
 
 
-def _create_scrapped_results(cinema, slug):
+def _create_scrapped_results(cinema, slug, read_more=""):
     return ScrappedResult(
         cinemas=[
             ScrappedCinema(
@@ -53,7 +53,7 @@ def _create_scrapped_results(cinema, slug):
                         director="",
                         classification="",
                         general_info="",
-                        read_more="",
+                        read_more=read_more,
                         time=["2025-12-25T12:00", "2025-12-27T14:00"],
                     )
                 ],
@@ -114,13 +114,14 @@ def _create_scrapped_results_with_times(cinema, slug, times):
     )
 
 
-def _create_movie_on_db(db_session):
+def _create_movie_on_db(db_session, cinema_id=1, url=None):
     movie = Movie(
         title="Lobo e Cão",
         slug="lobo-e-cao",
         screenings=[
             Screening(
-                cinema_id=1,  # should be capitolio
+                cinema_id=cinema_id,  # 1 should be capitolio
+                url=url,
                 description="cool film",
                 dates=[
                     ScreeningDate(date=_get_date("2025-12-25"), time="11:00"),
@@ -503,6 +504,71 @@ class TestImportScrappedResults:
         summary = import_scrapped_results(scrapped_results, app)
 
         assert summary.dates_registered == 1
+
+    def test_import_does_not_store_calendar_feed_as_screening_url(
+        self, client, app, setup_cinemas
+    ):
+        # Old import files still carry the Sala Redenção .ics feed as
+        # read_more; it must not become the screening's source URL (#181).
+        feed_url = (
+            "https://calendar.google.com/calendar/ical/"
+            "calendariosalaredencao%40gmail.com/public/basic.ics"
+        )
+        import_scrapped_results(
+            _create_scrapped_results(
+                "Sala Redenção", "sala-redencao", read_more=feed_url
+            ),
+            app,
+        )
+
+        with client.application.app_context():
+            screening = db_session.query(Screening).one()
+            assert screening.url is None
+
+    def test_import_backfills_source_url_over_calendar_feed(
+        self, client, app, setup_cinemas
+    ):
+        # A screening first found through the calendar (its URL is the
+        # feed itself, from before #181) gets the blog post URL once the
+        # same screening is scraped from the news post.
+        feed_url = (
+            "https://calendar.google.com/calendar/ical/"
+            "calendariosalaredencao%40gmail.com/public/basic.ics"
+        )
+        post_url = "https://www.ufrgs.br/difusaocultural/lobo-e-cao/"
+        with client.application.app_context():
+            sala_redencao = get_cinema_by_slug("sala-redencao")
+            _create_movie_on_db(db_session, cinema_id=sala_redencao.id, url=feed_url)
+
+        import_scrapped_results(
+            _create_scrapped_results(
+                "Sala Redenção", "sala-redencao", read_more=post_url
+            ),
+            app,
+        )
+
+        with client.application.app_context():
+            screening = db_session.query(Screening).one()
+            assert screening.url == post_url
+
+    def test_import_keeps_existing_source_url(self, client, app, setup_cinemas):
+        post_url = "https://www.ufrgs.br/difusaocultural/lobo-e-cao/"
+        with client.application.app_context():
+            sala_redencao = get_cinema_by_slug("sala-redencao")
+            _create_movie_on_db(db_session, cinema_id=sala_redencao.id, url=post_url)
+
+        import_scrapped_results(
+            _create_scrapped_results(
+                "Sala Redenção",
+                "sala-redencao",
+                read_more="https://www.ufrgs.br/difusaocultural/outro-post/",
+            ),
+            app,
+        )
+
+        with client.application.app_context():
+            screening = db_session.query(Screening).one()
+            assert screening.url == post_url
 
 
 class _FakeUpload:
