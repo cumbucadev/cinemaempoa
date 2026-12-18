@@ -29,6 +29,7 @@ from flask_backend.repository.screenings import (
     get_screenings_for_movies_with_dates_in_range,
     update_screening_dates,
     update_title_cleaning_info,
+    update_url_origin,
 )
 from flask_backend.service.image_processing import resize_for_display
 from flask_backend.service.shared import is_screening_date_upcoming
@@ -384,6 +385,21 @@ class ImportSummary:
     dates_registered: int
 
 
+def _origin_url(read_more: Optional[str]) -> Optional[str]:
+    """The source-post URL worth storing for a scraped feature, or None.
+
+    A calendar feed (``.ics``) is not a source post: storing it made the
+    frontend link download the feed instead of opening the post (#181).
+    Old import files still carry the Sala Redenção feed as ``read_more``,
+    so it is dropped here as well as in the scraper.
+    """
+    if not read_more:
+        return None
+    if read_more.split("?", 1)[0].lower().endswith(".ics"):
+        return None
+    return read_more
+
+
 def import_scrapped_results(
     scrapped_results: ScrappedResult, current_app, pipeline_run_id: Optional[int] = None
 ) -> ImportSummary:
@@ -457,7 +473,7 @@ def import_scrapped_results(
                     image_height=image_height,
                     is_draft=False,
                     image_alt=None,
-                    url_origin=scrapped_feature.read_more,
+                    url_origin=_origin_url(scrapped_feature.read_more),
                     raw_title=title_cleaning_result.raw_title,
                     title_cleaning_rules=",".join(title_cleaning_result.matched_rules)
                     or None,
@@ -470,6 +486,13 @@ def import_scrapped_results(
                     title_cleaning_result.raw_title,
                     title_cleaning_result.matched_rules,
                 )
+                # A screening first found through a calendar feed has no
+                # source URL yet (or, from before #181, the feed itself):
+                # backfill it now that a real source post was scraped.
+                # A source URL already on file is kept as is.
+                origin_url = _origin_url(scrapped_feature.read_more)
+                if origin_url and not _origin_url(screening.url):
+                    update_url_origin(screening, origin_url)
                 # captured before any of the filtering below mutates what
                 # "existing" means, so it reflects what was truly on file
                 # before this run - see issue #249

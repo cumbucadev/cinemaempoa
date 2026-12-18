@@ -66,6 +66,9 @@ class TestSalaRedencao(unittest.TestCase):
         features = sala_redencao._parse_google_calendar_events(gcal)
 
         assert len(features) == 46
+        # Calendar events have no source post to link to: read_more must
+        # not be the .ics feed itself, which only downloads a file (#181).
+        assert all(feature["read_more"] == "" for feature in features)
         assert features[0]["title"] == "Aleksandr Niévski"
         assert features[0]["director"] == "Serguei Eisenstein"
         assert features[0]["time"] == ["2025-08-21T19:00"]

@@ -387,7 +387,11 @@ class SalaRedencao:
                     + " / "
                     + residual_info.replace("|", "/"),
                     "excerpt": excerpt,
-                    "read_more": self.google_calendar_ical_url,
+                    # A calendar event has no source post: linking the
+                    # .ics feed itself only downloads a file (#181).
+                    # The import backfills this once the blog post
+                    # for the same screening is found.
+                    "read_more": "",
                 }
                 feats.append(feature)
 
