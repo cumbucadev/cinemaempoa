@@ -33,6 +33,7 @@ from flask_backend.repository.screenings import (
     create as create_screening,
     delete as delete_screening,
     get_days_screenings_by_cinema_id,
+    get_available_screening_months,
     get_month_screening_dates,
     get_screening_by_id,
     get_screening_dates_for_movies,
@@ -224,7 +225,21 @@ def programacao():
         else [cinema.slug for cinema in all_cinemas]
     )
 
-    screening_dates = get_month_screening_dates(checked_cinemas)
+    # Optional "mes" parameter (YYYY-MM); defaults to the current month.
+    selected_month = date.today().replace(day=1)
+    mes = request.args.get("mes", "")
+    try:
+        selected_month = datetime.strptime(mes, "%Y-%m").date().replace(day=1)
+    except ValueError:
+        pass
+
+    available_months = get_available_screening_months()
+    for month in (date.today().replace(day=1), selected_month):
+        if month not in available_months:
+            available_months.append(month)
+    available_months.sort(reverse=True)
+
+    screening_dates = get_month_screening_dates(checked_cinemas, month=selected_month)
     # group by date
     screening_dates_grouped = {}
     for screening_date in screening_dates:
@@ -238,6 +253,8 @@ def programacao():
         cinemas=all_cinemas,
         checked_cinemas=checked_cinemas,
         today=date.today(),
+        selected_month=selected_month,
+        available_months=available_months,
     )
 
 
