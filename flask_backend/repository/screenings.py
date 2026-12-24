@@ -1,3 +1,4 @@
+import calendar
 from datetime import date, datetime, timedelta
 from typing import Dict, List, Optional, Tuple
 
@@ -28,12 +29,10 @@ def get_days_screenings_by_cinema_id(cinema_id: int, day: date) -> List[Screenin
 
 def get_month_screening_dates(
     cinema_slugs: Optional[List[str]] = None,
+    month: Optional[date] = None,
 ) -> List[ScreeningDate]:
-    month = date.today().replace(day=1)
-    if month.month in [4, 6, 9, 11]:
-        last_day = month + timedelta(days=30)
-    else:
-        last_day = month + timedelta(days=31)
+    month = (month or date.today()).replace(day=1)
+    last_day = month.replace(day=calendar.monthrange(month.year, month.month)[1])
     screening_dates = (
         db_session.query(ScreeningDate)
         .join(Screening)
@@ -51,6 +50,13 @@ def get_month_screening_dates(
     )
 
     return screening_dates
+
+
+def get_available_screening_months() -> List[date]:
+    """First day of every month that has at least one screening, newest first."""
+    rows = db_session.query(ScreeningDate.date).distinct().all()
+    months = {row[0].replace(day=1) for row in rows if row[0] is not None}
+    return sorted(months, reverse=True)
 
 
 def get_screenings_in_date_range(start_date: date, end_date: date) -> List[Screening]:

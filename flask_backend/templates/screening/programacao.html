@@ -12,10 +12,21 @@
     </h1>
 {% endblock header %}
 {% block content %}
-    <p>Sessões programadas para o mês atual. Atualizado diariamente com novas sessões.</p>
+    <p>Sessões programadas para o mês selecionado. Atualizado diariamente com novas sessões.</p>
     <p>
         <a href="{{ url_for("screening.weekend") }}" class="alert-link">Veja o que está programado para o fim de semana.</a>
     </p>
+    <div class="mb-3">
+        <label class="form-label" for="mes">Mês</label>
+        <select class="form-select w-auto d-inline-block" id="mes" name="mes">
+            {% for month in available_months %}
+                <option value="{{ month.strftime('%Y-%m') }}"
+                        {% if month == selected_month %}selected{% endif %}>
+                    {{ month.strftime('%m/%Y') }}
+                </option>
+            {% endfor %}
+        </select>
+    </div>
     <div class="mb-3">
         {% for cinema in cinemas %}
             <div class="form-check form-check-inline">
@@ -86,9 +97,18 @@
 
         document.querySelectorAll('input[type="checkbox"]').forEach(checkbox => {
             checkbox.addEventListener('change', function() {
-                const checkedCinemas = Array.from(document.querySelectorAll('input[type="checkbox"]:checked')).map(checkbox => `cinema=${checkbox.value}`);
-                window.location.href = window.location.pathname + '?' + checkedCinemas.join('&');
+                const params = new URLSearchParams(window.location.search);
+                params.delete('cinema');
+                document.querySelectorAll('input[type="checkbox"]:checked')
+                    .forEach(checkbox => params.append('cinema', checkbox.value));
+                window.location.href = window.location.pathname + '?' + params.toString();
             });
+        });
+
+        document.getElementById('mes').addEventListener('change', function() {
+            const params = new URLSearchParams(window.location.search);
+            params.set('mes', this.value);
+            window.location.href = window.location.pathname + '?' + params.toString();
         });
 
         const publishBtns = document.querySelectorAll('[data-function="publish"]');

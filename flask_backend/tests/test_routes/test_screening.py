@@ -147,6 +147,23 @@ class TestScreeningProgramacao:
         response = client.get("/program?cinema=capitolio")
         assert response.status_code == 200
 
+    def test_programacao_mes_param_shows_that_month(self, client, setup_cinemas):
+        past = (date.today().replace(day=1) - timedelta(days=1)).replace(day=15)
+        with client.application.app_context():
+            _create_screening(movie_title="Filme do Mês Passado", screening_date=past)
+        response = client.get(f"/program?mes={past.strftime('%Y-%m')}")
+        assert response.status_code == 200
+        assert "Filme do Mês Passado" in response.get_data(as_text=True)
+        # The default (current month) page does not list it.
+        response = client.get("/program")
+        assert "Filme do Mês Passado" not in response.get_data(as_text=True)
+
+    def test_programacao_invalid_mes_falls_back_to_current_month(
+        self, client, setup_cinemas
+    ):
+        response = client.get("/program?mes=banana")
+        assert response.status_code == 200
+
     def test_programacao_marks_today_with_scroll_anchor(self, client, setup_cinemas):
         with client.application.app_context():
             _create_screening(movie_title="Filme de Hoje")
